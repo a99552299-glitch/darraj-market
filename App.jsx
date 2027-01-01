@@ -762,4 +762,161 @@ function App() {
             e.target === e.currentTarget && setAuthModal(false)
           }
         >
-          <form clas
+
+          <form className="modal auth-modal" onSubmit={handleAuth}>
+            <button
+              type="button"
+              className="modal-close"
+              onClick={() => setAuthModal(false)}
+            >
+              <X />
+            </button>
+
+            <h2>{authMode === 'login' ? 'تسجيل الدخول' : 'إنشاء حساب'}</h2>
+            <p>سجّل حتى تقدر تعرض دراجتك للبيع.</p>
+
+            <label>
+              البريد الإلكتروني
+              <input name="email" type="email" required placeholder="example@email.com" />
+            </label>
+
+            <label>
+              كلمة المرور
+              <input name="password" type="password" required minLength={6} placeholder="كلمة المرور" />
+            </label>
+
+            <button className="add-btn" type="submit" disabled={authLoading}>
+              {authLoading ? 'يرجى الانتظار...' : authMode === 'login' ? 'دخول' : 'إنشاء حساب'}
+            </button>
+
+            <button
+              type="button"
+              className="secondary-link"
+              onClick={() => setAuthMode(authMode === 'login' ? 'signup' : 'login')}
+            >
+              {authMode === 'login' ? 'ما عندك حساب؟ أنشئ حساب' : 'عندك حساب؟ سجل دخول'}
+            </button>
+          </form>
+        </div>
+      )}
+
+      {selected && (
+        <div className="modal-backdrop" onMouseDown={e => e.target === e.currentTarget && setSelected(null)}>
+          <div className="modal">
+            <button className="modal-close" onClick={() => setSelected(null)}>
+              <X />
+            </button>
+
+            <img src={selected.image} alt={selected.title} style={{width:'100%',maxHeight:240,objectFit:'cover',borderRadius:12}} />
+
+            <h2>{selected.title}</h2>
+            <p>{selected.description}</p>
+            <p>السعر: <b>{money(selected.price)}</b></p>
+            <p>المحافظة: {selected.city}</p>
+            <p>السنة: {selected.year}</p>
+            <p>الحالة: {selected.condition}</p>
+            <p>الأوراق: {selected.bike_status}</p>
+            <p>رقم الإعلان: {selected.id}</p>
+
+            <a className="add-btn" href={`tel:${selected.phone}`}>
+              <Phone size={17} /> اتصل بالبائع
+            </a>
+
+            {user && selected.user_id === user.id && (
+              <div style={{display:'flex',gap:10,marginTop:15}}>
+                <button className="secondary-link" onClick={() => startEditing(selected)}>
+                  <Edit size={16}/> تعديل
+                </button>
+                <button className="secondary-link" onClick={() => deleteListing(selected)}>
+                  <Trash2 size={16}/> حذف
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {modal && (
+        <div className="modal-backdrop" onMouseDown={e => e.target === e.currentTarget && setModal(false)}>
+          <form className="modal listing-form" onSubmit={addListing}>
+            <button type="button" className="modal-close" onClick={() => setModal(false)}>
+              <X />
+            </button>
+
+            <h2>{editing ? 'تعديل الإعلان' : 'أضف دراجتك للبيع'}</h2>
+
+            <label>
+              اسم الدراجة
+              <input name="title" required defaultValue={editing?.title || ''} />
+            </label>
+
+            <label>
+              نوع الدراجة
+              <select name="category" defaultValue={editing?.category || 'نارية'}>
+                <option value="نارية">دراجة نارية</option>
+                <option value="هوائية">دراجة هوائية</option>
+              </select>
+            </label>
+
+            <label>
+              السعر بالدينار العراقي
+              <input name="price" type="number" min="1" required defaultValue={editing?.price || ''} />
+            </label>
+
+            <label>
+              المحافظة
+              <select name="city" required defaultValue={editing?.city || 'بغداد'}>
+                {cities.map(c => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </label>
+
+            <label>
+              سنة الصنع
+              <input name="year" type="number" defaultValue={editing?.year || ''} />
+            </label>
+
+            <label>
+              حالة الدراجة
+              <select name="condition" defaultValue={editing?.condition || 'ممتازة'}>
+                <option>ممتازة</option>
+                <option>جيدة جداً</option>
+                <option>جيدة</option>
+                <option>تحتاج صيانة</option>
+              </select>
+            </label>
+
+            <label>
+              حالة الأوراق
+              <select name="bike_status" defaultValue={editing?.bike_status || 'أوراق'}>
+                <option>أوراق</option>
+                <option>مرقمة</option>
+                <option>غير مرقمة</option>
+              </select>
+            </label>
+
+            <label>
+              رقم الهاتف
+              <input name="phone" type="tel" required defaultValue={editing?.phone || ''} />
+            </label>
+
+            <label>
+              وصف الدراجة
+              <textarea name="description" rows="4" defaultValue={editing?.description || ''} />
+            </label>
+
+            <label>
+              صورة الدراجة
+              <input name="image" type="file" accept="image/*" />
+            </label>
+
+            <button className="add-btn" type="submit" disabled={saving}>
+              {saving ? 'جاري الحفظ...' : editing ? 'حفظ التعديلات' : 'نشر الإعلان'}
+            </button>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default App;
