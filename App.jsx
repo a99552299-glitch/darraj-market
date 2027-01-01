@@ -100,7 +100,27 @@ const mapListing = row => ({
   description: row.description || '',
   decoration: row.decoration || ''
 });
+const fieldStyle = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '8px',
+  fontSize: '14px',
+  fontWeight: 600,
+  width: '100%'
+};
 
+const inputStyle = {
+  width: '100%',
+  minHeight: '45px',
+  padding: '11px 13px',
+  border: '1px solid #51452c',
+  borderRadius: '9px',
+  background: '#181818',
+  color: '#ffffff',
+  fontSize: '14px',
+  outline: 'none',
+  boxSizing: 'border-box'
+};
 function App() {
   const [listings, setListings] = useState(starterListings);
   const [loading, setLoading] = useState(true);
