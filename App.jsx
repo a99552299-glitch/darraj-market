@@ -2,42 +2,64 @@
 import { useMemo, useState, useEffect } from 'react';
 import {
   Bike, Search, Plus, MapPin, Phone, Gauge,
-  CalendarDays, X, Menu, ArrowLeft, ShieldCheck, Tag
+  CalendarDays, X, Menu, ArrowLeft, ShieldCheck, Tag,
+  User, LogOut, Trash2, Edit, ImagePlus
 } from 'lucide-react';
 
 const SUPABASE_URL = 'https://ajxiqgkzzzohgtvvataf.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_EgHodQf3qwDMsYLGlK1UFg_VPRefD5Q';
 const API_URL = `${SUPABASE_URL}/rest/v1/listings`;
+const BUCKET = 'bike-images';
 
 const starterListings = [
   {
-    id: 'DM-1001', title: 'هوندا CBR 250R',
-    category: 'نارية', price: 4200000, city: 'بغداد',
-    year: '2018', condition: 'ممتازة', bike_status: 'أوراق',
+    id: 'DM-1001',
+    title: 'هوندا CBR 250R',
+    category: 'نارية',
+    price: 4200000,
+    city: 'بغداد',
+    year: '2018',
+    condition: 'ممتازة',
+    bike_status: 'أوراق',
     phone: '07700000001',
     image: 'https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&w=900&q=85',
     description: 'دراجة نظيفة، فحص كامل، أوراقها جاهزة.'
   },
   {
-    id: 'DM-1002', title: 'ياماها MT-07',
-    category: 'نارية', price: 8900000, city: 'أربيل',
-    year: '2020', condition: 'جيدة جداً', bike_status: 'مرقمة',
+    id: 'DM-1002',
+    title: 'ياماها MT-07',
+    category: 'نارية',
+    price: 8900000,
+    city: 'أربيل',
+    year: '2020',
+    condition: 'جيدة جداً',
+    bike_status: 'مرقمة',
     phone: '07700000002',
     image: 'https://images.unsplash.com/photo-1568772585407-9361f9bf3a87?auto=format&fit=crop&w=900&q=85',
     description: 'استخدام شخصي وبحالة جيدة.'
   },
   {
-    id: 'DM-1003', title: 'دراجة جبلية Trek',
-    category: 'هوائية', price: 350000, city: 'النجف',
-    year: '2023', condition: 'ممتازة', bike_status: 'أوراق',
+    id: 'DM-1003',
+    title: 'دراجة جبلية Trek',
+    category: 'هوائية',
+    price: 350000,
+    city: 'النجف',
+    year: '2023',
+    condition: 'ممتازة',
+    bike_status: 'أوراق',
     phone: '07700000003',
     image: 'https://images.unsplash.com/photo-1485965120184-e220f721d03e?auto=format&fit=crop&w=900&q=85',
     description: 'مناسبة للطرق الوعرة والرياضة.'
   },
   {
-    id: 'DM-1004', title: 'دراجة هوائية Giant',
-    category: 'هوائية', price: 280000, city: 'البصرة',
-    year: '2022', condition: 'جيدة جداً', bike_status: 'أوراق',
+    id: 'DM-1004',
+    title: 'دراجة هوائية Giant',
+    category: 'هوائية',
+    price: 280000,
+    city: 'البصرة',
+    year: '2022',
+    condition: 'جيدة جداً',
+    bike_status: 'أوراق',
     phone: '07700000004',
     image: 'https://images.unsplash.com/photo-1571068316344-75bc76f77890?auto=format&fit=crop&w=900&q=85',
     description: 'خفيفة وسريعة، جاهزة للاستخدام.'
@@ -62,7 +84,9 @@ const statusColor = status => {
 };
 
 const mapListing = row => ({
-  id: `DM-${row.id}`,
+  dbId: row.id,
+  user_id: row.user_id,
+  id: row.listing_number || `DM-${row.id}`,
   title: row.title,
   category: row.category,
   price: Number(row.price),
@@ -72,7 +96,8 @@ const mapListing = row => ({
   bike_status: row.bike_status || 'أوراق',
   phone: row.phone || '',
   image: row.image_url || defaultImage,
-  description: row.description || ''
+  description: row.description || '',
+  decoration: row.decoration || ''
 });
 
 function App() {
@@ -86,17 +111,33 @@ function App() {
   const [selected, setSelected] = useState(null);
   const [mobileMenu, setMobileMenu] = useState(false);
 
+  const [session, setSession] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('darraj-session')) || null;
+    } catch {
+      return null;
+    }
+  });
+
+  const [authModal, setAuthModal] = useState(false);
+  const [authMode, setAuthMode] = useState('login');
+  const [authLoading, setAuthLoading] = useState(false);
+  const [editing, setEditing] = useState(null);
+
+  const user = session?.user || null;
+  const token = session?.access_token || SUPABASE_KEY;
+
+  const headers = {
+    apikey: SUPABASE_KEY,
+    Authorization: `Bearer ${token}`
+  };
+
   useEffect(() => {
     async function loadListings() {
       try {
         const response = await fetch(
           `${API_URL}?select=*&order=created_at.desc`,
-          {
-            headers: {
-              apikey: SUPABASE_KEY,
-              Authorization: `Bearer ${SUPABASE_KEY}`
-            }
-          }
+          { headers }
         );
 
         if (!response.ok) {
@@ -107,14 +148,6 @@ function App() {
         setListings(rows.length ? rows.map(mapListing) : starterListings);
       } catch (error) {
         console.error(error);
-        try {
-          const saved = JSON.parse(
-            localStorage.getItem('darraj-listings')
-          );
-          if (saved?.length) setListings(saved);
-        } catch {
-          setListings(starterListings);
-        }
       } finally {
         setLoading(false);
       }
@@ -122,6 +155,83 @@ function App() {
 
     loadListings();
   }, []);
+
+  function openAddModal() {
+    if (!user) {
+      setAuthMode('login');
+      setAuthModal(true);
+      return;
+    }
+    setEditing(null);
+    setModal(true);
+  }
+
+  async function handleAuth(e) {
+    e.preventDefault();
+    if (authLoading) return;
+
+    const data = new FormData(e.currentTarget);
+    const email = data.get('email');
+    const password = data.get('password');
+
+    setAuthLoading(true);
+
+    try {
+      const endpoint = authMode === 'signup'
+        ? '/auth/v1/signup'
+        : '/auth/v1/token?grant_type=password';
+
+      const response = await fetch(`${SUPABASE_URL}${endpoint}`, {
+        method: 'POST',
+        headers: {
+          apikey: SUPABASE_KEY,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ email, password })
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.msg || result.message || result.error_description || 'تعذر إكمال العملية');
+      }
+
+      if (!result.access_token) {
+        alert('تم إنشاء الحساب. إذا طُلب منك تأكيد البريد، افحص بريدك الإلكتروني.');
+        setAuthMode('login');
+        return;
+      }
+
+      localStorage.setItem('darraj-session', JSON.stringify(result));
+      setSession(result);
+      setAuthModal(false);
+      alert(authMode === 'signup' ? 'تم إنشاء الحساب بنجاح' : 'تم تسجيل الدخول بنجاح');
+    } catch (error) {
+      alert('خطأ: ' + error.message);
+    } finally {
+      setAuthLoading(false);
+    }
+  }
+
+  async function logout() {
+    if (session?.access_token) {
+      try {
+        await fetch(`${SUPABASE_URL}/auth/v1/logout`, {
+          method: 'POST',
+          headers: {
+            apikey: SUPABASE_KEY,
+            Authorization: `Bearer ${session.access_token}`
+          }
+        });
+      } catch (error) {
+        console.error(error);
+      }
+    }
+
+    localStorage.removeItem('darraj-session');
+    setSession(null);
+    alert('تم تسجيل الخروج');
+  }
 
   const filtered = useMemo(() =>
     listings.filter(item =>
@@ -133,56 +243,151 @@ function App() {
     [listings, category, city, query]
   );
 
-  async function addListing(e) {
-    e.preventDefault();
-    if (saving) return;
+  async function uploadImage(file) {
+    if (!file) return null;
 
-    const form = e.currentTarget;
-    const data = new FormData(form);
+    if (!file.type.startsWith('image/')) {
+      throw new Error('الملف المختار ليس صورة');
+    }
 
-    const payload = {
-      title: data.get('title'),
-      category: data.get('category'),
-      price: Number(data.get('price')),
-      city: data.get('city'),
-      year: data.get('year'),
-      condition: data.get('condition'),
-      bike_status: data.get('bike_status'),
-      phone: data.get('phone'),
-      image_url: data.get('image') || defaultImage,
-      description: data.get('description') || ''
-    };
+    if (file.size > 5 * 1024 * 1024) {
+      throw new Error('حجم الصورة يجب أن يكون أقل من 5 ميغابايت');
+    }
 
-    setSaving(true);
+    const extension = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+    const path = `${user.id}/${crypto.randomUUID()}.${extension}`;
 
-    try {
-      const response = await fetch(API_URL, {
+    const response = await fetch(
+      `${SUPABASE_URL}/storage/v1/object/${BUCKET}/${path}`,
+      {
         method: 'POST',
         headers: {
           apikey: SUPABASE_KEY,
-          Authorization: `Bearer ${SUPABASE_KEY}`,
-          'Content-Type': 'application/json',
-          Prefer: 'return=representation'
+          Authorization: `Bearer ${session.access_token}`,
+          'Content-Type': file.type,
+          'x-upsert': 'false'
         },
-        body: JSON.stringify(payload)
-      });
+        body: file
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error('تعذر رفع الصورة: ' + await response.text());
+    }
+
+    return `${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${path}`;
+  }
+
+  async function addListing(e) {
+    e.preventDefault();
+    if (saving || !user) return;
+
+    const form = e.currentTarget;
+    const data = new FormData(form);
+    setSaving(true);
+
+    try {
+      const file = data.get('image');
+      let imageUrl = editing?.image || defaultImage;
+
+      if (file && file.size > 0) {
+        imageUrl = await uploadImage(file);
+      }
+
+      const payload = {
+        title: data.get('title'),
+        category: data.get('category'),
+        price: Number(data.get('price')),
+        city: data.get('city'),
+        year: data.get('year'),
+        condition: data.get('condition'),
+        bike_status: data.get('bike_status'),
+        phone: data.get('phone'),
+        image_url: imageUrl,
+        description: data.get('description') || '',
+        decoration: data.get('decoration') || '',
+        user_id: user.id
+      };
+
+      const response = await fetch(
+        editing
+          ? `${API_URL}?id=eq.${editing.dbId}`
+          : API_URL,
+        {
+          method: editing ? 'PATCH' : 'POST',
+          headers: {
+            ...headers,
+            'Content-Type': 'application/json',
+            Prefer: 'return=representation'
+          },
+          body: JSON.stringify(payload)
+        }
+      );
 
       if (!response.ok) {
         throw new Error(await response.text());
       }
 
       const rows = await response.json();
+
+      if (!rows.length) {
+        throw new Error('لم يتم حفظ الإعلان. تأكد من صلاحيات الحساب.');
+      }
+
       const item = mapListing(rows[0]);
 
-      setListings(previous => [item, ...previous]);
+      if (editing) {
+        setListings(previous =>
+          previous.map(old => old.dbId === item.dbId ? item : old)
+        );
+        setSelected(item);
+      } else {
+        setListings(previous => [item, ...previous]);
+      }
+
       setModal(false);
+      setEditing(null);
       form.reset();
+      alert(editing ? 'تم تعديل الإعلان بنجاح' : 'تم نشر الإعلان بنجاح');
     } catch (error) {
       console.error(error);
-      alert('تعذر نشر الإعلان: ' + error.message);
+      alert('تعذر حفظ الإعلان: ' + error.message);
     } finally {
       setSaving(false);
     }
+  }
+
+  async function deleteListing(item) {
+    if (!user || item.user_id !== user.id) return;
+    if (!window.confirm('متأكد تريد حذف هذا الإعلان؟')) return;
+
+    try {
+      const response = await fetch(
+        `${API_URL}?id=eq.${item.dbId}`,
+        {
+          method: 'DELETE',
+          headers
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error(await response.text());
+      }
+
+      setListings(previous =>
+        previous.filter(old => old.dbId !== item.dbId)
+      );
+      setSelected(null);
+      alert('تم حذف الإعلان');
+    } catch (error) {
+      alert('تعذر الحذف: ' + error.message);
+    }
+  }
+
+  function startEditing(item) {
+    setEditing(item);
+    setSelected(null);
+    setModal(true);
   }
 
   return (
@@ -198,9 +403,23 @@ function App() {
           <a href="#how" onClick={() => setMobileMenu(false)}>شلون تبيع؟</a>
         </nav>
 
-        <button className="add-btn header-add" onClick={() => setModal(true)}>
-          <Plus size={18}/> أضف إعلانك
-        </button>
+        {user ? (
+          <div style={{display:'flex',gap:8,alignItems:'center'}}>
+            <span style={{fontSize:12,color:'#d6b45a'}}><User size={15} style={{verticalAlign:'middle'}}/> حسابي</span>
+            <button className="secondary-link" onClick={logout}><LogOut size={16}/> خروج</button>
+            <button className="add-btn header-add" onClick={openAddModal}>
+              <Plus size={18}/> أضف إعلانك
+            </button>
+          </div>
+        ) : (
+          <div style={{display:'flex',gap:8}}>
+            <button className="secondary-link" onClick={() => {setAuthMode('login');setAuthModal(true);}}>دخول</button>
+            <button className="add-btn header-add" onClick={openAddModal}>
+              <Plus size={18}/> أضف إعلانك
+            </button>
+          </div>
+        )}
+
         <button className="menu-btn" onClick={() => setMobileMenu(!mobileMenu)} aria-label="القائمة">
           <Menu/>
         </button>
@@ -215,7 +434,7 @@ function App() {
 
             <div className="hero-actions">
               <a className="primary-link" href="#listings">تصفح الدراجات <ArrowLeft size={18}/></a>
-              <button className="secondary-link" onClick={() => setModal(true)}>اعرض دراجتك للبيع <Plus size={18}/></button>
+              <button className="secondary-link" onClick={openAddModal}>اعرض دراجتك للبيع <Plus size={18}/></button>
             </div>
 
             <div className="hero-stats">
@@ -278,7 +497,7 @@ function App() {
 
           <div className="listing-grid">
             {filtered.map(item => (
-              <article className="listing-card" key={item.id} onClick={() => setSelected(item)}>
+              <article className="listing-card" key={item.dbId || item.id} onClick={() => setSelected(item)}>
                 <div className="listing-image">
                   <img
                     src={item.image}
@@ -300,7 +519,7 @@ function App() {
                     <span><Gauge size={14}/>{item.condition}</span>
                   </div>
 
-                  <div style={{marginTop: '9px', fontWeight: 700, color: statusColor(item.bike_status)}}>
+                  <div style={{marginTop:'9px',fontWeight:700,color:statusColor(item.bike_status)}}>
                     {item.bike_status}
                   </div>
 
@@ -345,102 +564,56 @@ function App() {
         <span>© 2027 درّاج ماركت — بيع وشراء بثقة.</span>
       </footer>
 
+      {authModal && (
+        <div className="modal-backdrop" onMouseDown={e => e.target === e.currentTarget && setAuthModal(false)}>
+          <form className="modal" onSubmit={handleAuth}>
+            <div className="modal-head">
+              <div>
+                <span className="section-kicker">حساب درّاج ماركت</span>
+                <h2>{authMode === 'login' ? 'تسجيل الدخول' : 'إنشاء حساب جديد'}</h2>
+              </div>
+              <button type="button" className="close-btn" onClick={() => setAuthModal(false)}><X/></button>
+            </div>
+
+            <div className="form-grid">
+              <label className="full">البريد الإلكتروني
+                <input name="email" type="email" required placeholder="name@example.com"/>
+              </label>
+              <label className="full">كلمة المرور
+                <input name="password" type="password" minLength="6" required placeholder="6 أحرف على الأقل"/>
+              </label>
+            </div>
+
+            <button className="add-btn submit-btn" type="submit" disabled={authLoading}>
+              {authLoading ? 'يرجى الانتظار...' : authMode === 'login' ? 'دخول' : 'إنشاء الحساب'}
+            </button>
+
+            <p style={{textAlign:'center',marginTop:18}}>
+              {authMode === 'login' ? 'ما عندك حساب؟' : 'عندك حساب؟'}
+              <button type="button" className="filter-reset" onClick={() => setAuthMode(authMode === 'login' ? 'signup' : 'login')}>
+                {authMode === 'login' ? 'إنشاء حساب' : 'تسجيل الدخول'}
+              </button>
+            </p>
+          </form>
+        </div>
+      )}
+
       {modal && (
         <div className="modal-backdrop" onMouseDown={e => e.target === e.currentTarget && setModal(false)}>
           <form className="modal" onSubmit={addListing}>
             <div className="modal-head">
               <div>
                 <span className="section-kicker">إعلان جديد</span>
-                <h2>اعرض دراجتك للبيع</h2>
+                <h2>{editing ? 'تعديل إعلانك' : 'اعرض دراجتك للبيع'}</h2>
               </div>
-              <button type="button" className="close-btn" onClick={() => setModal(false)}><X/></button>
+              <button type="button" className="close-btn" onClick={() => {setModal(false);setEditing(null);}}><X/></button>
             </div>
 
             <div className="form-grid">
-              <label>اسم الدراجة<input name="title" required placeholder="مثلاً: Honda CBR 250"/></label>
+              <label>اسم الدراجة
+                <input name="title" required defaultValue={editing?.title || ''} placeholder="مثلاً: Honda CBR 250"/>
+              </label>
 
               <label>نوع الدراجة
-                <select name="category">
-                  <option>نارية</option>
-                  <option>هوائية</option>
-                </select>
-              </label>
-
-              <label>السعر بالدينار<input name="price" type="number" min="1" required placeholder="مثلاً: 2500000"/></label>
-
-              <label>المحافظة
-                <select name="city">
-                  {cities.map(c => <option key={c}>{c}</option>)}
-                </select>
-              </label>
-
-              <label>سنة الصنع<input name="year" required placeholder="2022"/></label>
-
-              <label>الحالة
-                <select name="condition">
-                  <option>ممتازة</option>
-                  <option>جيدة جداً</option>
-                  <option>جيدة</option>
-                  <option>تحتاج صيانة</option>
-                </select>
-              </label>
-
-              <label>وضع الدراجة
-                <select name="bike_status" required defaultValue="أوراق">
-                  <option value="مرقمة">مرقمة</option>
-                  <option value="غير مرقمة">غير مرقمة</option>
-                  <option value="مكمركة">مكمركة</option>
-                  <option value="أوراق">أوراق</option>
-                </select>
-              </label>
-
-              <label>رقم الهاتف<input name="phone" required inputMode="tel" placeholder="07xxxxxxxxx"/></label>
-
-              <label>رابط صورة (اختياري)<input name="image" type="url" placeholder="https://..."/></label>
-
-              <label className="full">وصف الإعلان<textarea name="description" rows="3" placeholder="اكتب تفاصيل الدراجة..."/></label>
-            </div>
-
-            <p className="form-note"><ShieldCheck size={16}/> تأكد من صحة معلومات الإعلان قبل النشر.</p>
-
-            <button className="add-btn submit-btn" type="submit" disabled={saving}>
-              <Plus size={18}/> {saving ? 'جاري النشر...' : 'نشر الإعلان'}
-            </button>
-          </form>
-        </div>
-      )}
-
-      {selected && (
-        <div className="modal-backdrop" onMouseDown={e => e.target === e.currentTarget && setSelected(null)}>
-          <div className="modal detail-modal">
-            <button className="close-btn detail-close" onClick={() => setSelected(null)}><X/></button>
-
-            <img className="detail-image" src={selected.image} alt={selected.title}/>
-
-            <span className="section-kicker">{selected.id} · {selected.category}</span>
-            <h2>{selected.title}</h2>
-            <h3 className="detail-price">{money(selected.price)}</h3>
-
-            <p className="detail-description">{selected.description}</p>
-
-            <div className="detail-facts">
-              <span><MapPin size={16}/>{selected.city}</span>
-              <span><CalendarDays size={16}/>{selected.year}</span>
-              <span><Gauge size={16}/>{selected.condition}</span>
-            </div>
-
-            <p style={{fontWeight: 700, color: statusColor(selected.bike_status), margin: '14px 0'}}>
-              وضع الدراجة: {selected.bike_status}
-            </p>
-
-            <a className="add-btn call-btn" href={`tel:${selected.phone}`}>
-              <Phone size={18}/> اتصل بالبائع
-            </a>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-export default App;
+                <select name="category" defaultValue={editing?.category || 'نارية'}>
+                  <optio
