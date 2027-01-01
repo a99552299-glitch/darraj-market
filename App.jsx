@@ -2,7 +2,7 @@
 import { useMemo, useState, useEffect } from 'react';
 import {
   Bike, Search, Plus, MapPin, Phone, Gauge,
-  CalendarDays, X, Menu, ArrowLeft, ShieldCheck, Tag,
+  CalendarDays, X, Menu, ArrowLeft, Tag,
   User, LogOut, Trash2, Edit, ImagePlus
 } from 'lucide-react';
 
@@ -67,9 +67,10 @@ const starterListings = [
 ];
 
 const cities = [
-  'بغداد','بابل','النجف','كربلاء','البصرة','أربيل',
-  'نينوى','ذي قار','الأنبار','كركوك','ديالى','واسط',
-  'ميسان','المثنى','الديوانية','صلاح الدين','دهوك','السليمانية'
+  'بغداد', 'بابل', 'النجف', 'كربلاء', 'البصرة',
+  'أربيل', 'نينوى', 'ذي قار', 'الأنبار', 'كركوك',
+  'ديالى', 'واسط', 'ميسان', 'المثنى',
+  'الديوانية', 'صلاح الدين', 'دهوك', 'السليمانية'
 ];
 
 const money = n =>
@@ -104,9 +105,11 @@ function App() {
   const [listings, setListings] = useState(starterListings);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('الكل');
   const [city, setCity] = useState('الكل');
+
   const [modal, setModal] = useState(false);
   const [selected, setSelected] = useState(null);
   const [mobileMenu, setMobileMenu] = useState(false);
@@ -145,9 +148,12 @@ function App() {
         }
 
         const rows = await response.json();
-        setListings(rows.length ? rows.map(mapListing) : starterListings);
+
+        setListings(
+          rows.length ? rows.map(mapListing) : starterListings
+        );
       } catch (error) {
-        console.error(error);
+        console.error('Load error:', error);
       } finally {
         setLoading(false);
       }
@@ -162,12 +168,14 @@ function App() {
       setAuthModal(true);
       return;
     }
+
     setEditing(null);
     setModal(true);
   }
 
   async function handleAuth(e) {
     e.preventDefault();
+
     if (authLoading) return;
 
     const data = new FormData(e.currentTarget);
@@ -181,31 +189,49 @@ function App() {
         ? '/auth/v1/signup'
         : '/auth/v1/token?grant_type=password';
 
-      const response = await fetch(`${SUPABASE_URL}${endpoint}`, {
-        method: 'POST',
-        headers: {
-          apikey: SUPABASE_KEY,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ email, password })
-      });
+      const response = await fetch(
+        `${SUPABASE_URL}${endpoint}`,
+        {
+          method: 'POST',
+          headers: {
+            apikey: SUPABASE_KEY,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ email, password })
+        }
+      );
 
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(result.msg || result.message || result.error_description || 'تعذر إكمال العملية');
+        throw new Error(
+          result.msg ||
+          result.message ||
+          result.error_description ||
+          'تعذر إكمال العملية'
+        );
       }
 
       if (!result.access_token) {
-        alert('تم إنشاء الحساب. إذا طُلب منك تأكيد البريد، افحص بريدك الإلكتروني.');
+        alert('تم إنشاء الحساب. افحص بريدك الإلكتروني إذا طُلب تأكيد الحساب.');
         setAuthMode('login');
         return;
       }
 
-      localStorage.setItem('darraj-session', JSON.stringify(result));
+      localStorage.setItem(
+        'darraj-session',
+        JSON.stringify(result)
+      );
+
       setSession(result);
       setAuthModal(false);
-      alert(authMode === 'signup' ? 'تم إنشاء الحساب بنجاح' : 'تم تسجيل الدخول بنجاح');
+
+      alert(
+        authMode === 'signup'
+          ? 'تم إنشاء الحساب بنجاح'
+          : 'تم تسجيل الدخول بنجاح'
+      );
+
     } catch (error) {
       alert('خطأ: ' + error.message);
     } finally {
@@ -230,6 +256,7 @@ function App() {
 
     localStorage.removeItem('darraj-session');
     setSession(null);
+    setSelected(null);
     alert('تم تسجيل الخروج');
   }
 
@@ -238,7 +265,8 @@ function App() {
       (category === 'الكل' || item.category === category) &&
       (city === 'الكل' || item.city === city) &&
       `${item.title} ${item.city} ${item.id}`
-        .toLowerCase().includes(query.toLowerCase())
+        .toLowerCase()
+        .includes(query.toLowerCase())
     ),
     [listings, category, city, query]
   );
@@ -254,7 +282,9 @@ function App() {
       throw new Error('حجم الصورة يجب أن يكون أقل من 5 ميغابايت');
     }
 
-    const extension = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+    const extension =
+      file.name.split('.').pop()?.toLowerCase() || 'jpg';
+
     const path = `${user.id}/${crypto.randomUUID()}.${extension}`;
 
     const response = await fetch(
@@ -272,7 +302,9 @@ function App() {
     );
 
     if (!response.ok) {
-      throw new Error('تعذر رفع الصورة: ' + await response.text());
+      throw new Error(
+        'تعذر رفع الصورة: ' + await response.text()
+      );
     }
 
     return `${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${path}`;
@@ -280,14 +312,17 @@ function App() {
 
   async function addListing(e) {
     e.preventDefault();
+
     if (saving || !user) return;
 
     const form = e.currentTarget;
     const data = new FormData(form);
+
     setSaving(true);
 
     try {
       const file = data.get('image');
+
       let imageUrl = editing?.image || defaultImage;
 
       if (file && file.size > 0) {
@@ -331,15 +366,20 @@ function App() {
       const rows = await response.json();
 
       if (!rows.length) {
-        throw new Error('لم يتم حفظ الإعلان. تأكد من صلاحيات الحساب.');
+        throw new Error(
+          'لم يتم حفظ الإعلان. تأكد من صلاحيات الحساب.'
+        );
       }
 
       const item = mapListing(rows[0]);
 
       if (editing) {
         setListings(previous =>
-          previous.map(old => old.dbId === item.dbId ? item : old)
+          previous.map(old =>
+            old.dbId === item.dbId ? item : old
+          )
         );
+
         setSelected(item);
       } else {
         setListings(previous => [item, ...previous]);
@@ -348,7 +388,13 @@ function App() {
       setModal(false);
       setEditing(null);
       form.reset();
-      alert(editing ? 'تم تعديل الإعلان بنجاح' : 'تم نشر الإعلان بنجاح');
+
+      alert(
+        editing
+          ? 'تم تعديل الإعلان بنجاح'
+          : 'تم نشر الإعلان بنجاح'
+      );
+
     } catch (error) {
       console.error(error);
       alert('تعذر حفظ الإعلان: ' + error.message);
@@ -359,7 +405,10 @@ function App() {
 
   async function deleteListing(item) {
     if (!user || item.user_id !== user.id) return;
-    if (!window.confirm('متأكد تريد حذف هذا الإعلان؟')) return;
+
+    if (!window.confirm('متأكد تريد حذف هذا الإعلان؟')) {
+      return;
+    }
 
     try {
       const response = await fetch(
@@ -377,8 +426,10 @@ function App() {
       setListings(previous =>
         previous.filter(old => old.dbId !== item.dbId)
       );
+
       setSelected(null);
       alert('تم حذف الإعلان');
+
     } catch (error) {
       alert('تعذر الحذف: ' + error.message);
     }
@@ -392,35 +443,65 @@ function App() {
 
   return (
     <div className="app-shell">
+
       <header className="topbar">
         <a className="brand" href="#">
-          <span className="brand-mark"><Bike size={25}/></span>
-          <span>درّاج <b>ماركت</b><small>سوق الدراجات العراقي</small></span>
+          <span className="brand-mark">
+            <Bike size={25}/>
+          </span>
+          <span>
+            درّاج <b>ماركت</b>
+            <small>سوق الدراجات العراقي</small>
+          </span>
         </a>
 
         <nav className={mobileMenu ? 'nav open' : 'nav'}>
-          <a href="#listings" onClick={() => setMobileMenu(false)}>تصفح الإعلانات</a>
-          <a href="#how" onClick={() => setMobileMenu(false)}>شلون تبيع؟</a>
+          <a href="#listings" onClick={() => setMobileMenu(false)}>
+            تصفح الإعلانات
+          </a>
+          <a href="#how" onClick={() => setMobileMenu(false)}>
+            شلون تبيع؟
+          </a>
         </nav>
 
         {user ? (
           <div style={{display:'flex',gap:8,alignItems:'center'}}>
-            <span style={{fontSize:12,color:'#d6b45a'}}><User size={15} style={{verticalAlign:'middle'}}/> حسابي</span>
-            <button className="secondary-link" onClick={logout}><LogOut size={16}/> خروج</button>
+            <span style={{fontSize:12,color:'#d6b45a'}}>
+              <User size={15} style={{verticalAlign:'middle'}}/>
+              حسابي
+            </span>
+
+            <button className="secondary-link" onClick={logout}>
+              <LogOut size={16}/> خروج
+            </button>
+
             <button className="add-btn header-add" onClick={openAddModal}>
               <Plus size={18}/> أضف إعلانك
             </button>
           </div>
         ) : (
           <div style={{display:'flex',gap:8}}>
-            <button className="secondary-link" onClick={() => {setAuthMode('login');setAuthModal(true);}}>دخول</button>
+            <button
+              className="secondary-link"
+              onClick={() => {
+                setAuthMode('login');
+                setAuthModal(true);
+              }}
+            >
+              دخول
+            </button>
+
             <button className="add-btn header-add" onClick={openAddModal}>
               <Plus size={18}/> أضف إعلانك
             </button>
           </div>
         )}
 
-        <button className="menu-btn" onClick={() => setMobileMenu(!mobileMenu)} aria-label="القائمة">
+        <button
+          className="menu-btn"
+          onClick={() => setMobileMenu(!mobileMenu)}
+          aria-label="القائمة"
+        >
           <Menu/>
         </button>
       </header>
@@ -428,31 +509,65 @@ function App() {
       <main>
         <section className="hero">
           <div className="hero-copy">
-            <div className="eyebrow"><span/> سوقك… ودراجتك بمكان واحد</div>
-            <h1>بيع واشتري<br/><em>دراجتك</em> بكل سهولة.</h1>
-            <p>منصتك العراقية لبيع وشراء الدراجات النارية والهوائية. اكتشف العروض القريبة منك أو اعرض دراجتك للبيع.</p>
+            <div className="eyebrow">
+              <span/> سوقك… ودراجتك بمكان واحد
+            </div>
+
+            <h1>
+              بيع واشتري<br/>
+              <em>دراجتك</em> بكل سهولة.
+            </h1>
+
+            <p>
+              منصتك العراقية لبيع وشراء الدراجات النارية والهوائية.
+              اكتشف العروض القريبة منك أو اعرض دراجتك للبيع.
+            </p>
 
             <div className="hero-actions">
-              <a className="primary-link" href="#listings">تصفح الدراجات <ArrowLeft size={18}/></a>
-              <button className="secondary-link" onClick={openAddModal}>اعرض دراجتك للبيع <Plus size={18}/></button>
+              <a className="primary-link" href="#listings">
+                تصفح الدراجات <ArrowLeft size={18}/>
+              </a>
+
+              <button className="secondary-link" onClick={openAddModal}>
+                اعرض دراجتك للبيع <Plus size={18}/>
+              </button>
             </div>
 
             <div className="hero-stats">
-              <div><b>{listings.length}+</b><span>إعلان متاح</span></div>
-              <div><b>18</b><span>محافظة عراقية</span></div>
-              <div><b>24/7</b><span>تصفح بأي وقت</span></div>
+              <div>
+                <b>{listings.length}+</b>
+                <span>إعلان متاح</span>
+              </div>
+              <div>
+                <b>18</b>
+                <span>محافظة عراقية</span>
+              </div>
+              <div>
+                <b>24/7</b>
+                <span>تصفح بأي وقت</span>
+              </div>
             </div>
           </div>
 
           <div className="hero-visual">
             <div className="hero-orbit orbit-one"/>
             <div className="hero-orbit orbit-two"/>
+
             <img src={defaultImage} alt="دراجة نارية"/>
+
             <div className="hero-float">
-              <span className="float-icon"><Tag size={18}/></span>
-              <span><b>بيعها بسعر يناسبك</b><small>وصل للمشتري المناسب</small></span>
+              <span className="float-icon">
+                <Tag size={18}/>
+              </span>
+              <span>
+                <b>بيعها بسعر يناسبك</b>
+                <small>وصل للمشتري المناسب</small>
+              </span>
             </div>
-            <span className="hero-stamp">RIDE<br/>YOUR<br/>WAY</span>
+
+            <span className="hero-stamp">
+              RIDE<br/>YOUR<br/>WAY
+            </span>
           </div>
         </section>
 
@@ -462,7 +577,10 @@ function App() {
               <span className="section-kicker">اكتشف الموجود</span>
               <h2>دراجات معروضة للبيع</h2>
             </div>
-            <span className="results-count">{filtered.length} إعلان</span>
+
+            <span className="results-count">
+              {filtered.length} إعلان
+            </span>
           </div>
 
           <div className="filters">
@@ -475,57 +593,107 @@ function App() {
               />
             </label>
 
-            <select value={category} onChange={e => setCategory(e.target.value)} aria-label="نوع الدراجة">
+            <select
+              value={category}
+              onChange={e => setCategory(e.target.value)}
+              aria-label="نوع الدراجة"
+            >
               <option>الكل</option>
               <option>نارية</option>
               <option>هوائية</option>
             </select>
 
-            <select value={city} onChange={e => setCity(e.target.value)} aria-label="المحافظة">
+            <select
+              value={city}
+              onChange={e => setCity(e.target.value)}
+              aria-label="المحافظة"
+            >
               <option>الكل</option>
-              {cities.map(c => <option key={c}>{c}</option>)}
+              {cities.map(c => (
+                <option key={c}>{c}</option>
+              ))}
             </select>
 
-            <button className="filter-reset" onClick={() => {
-              setQuery('');
-              setCategory('الكل');
-              setCity('الكل');
-            }}>إعادة ضبط</button>
+            <button
+              className="filter-reset"
+              onClick={() => {
+                setQuery('');
+                setCategory('الكل');
+                setCity('الكل');
+              }}
+            >
+              إعادة ضبط
+            </button>
           </div>
 
-          {loading && <p style={{textAlign:'center'}}>جاري تحميل الإعلانات...</p>}
+          {loading && (
+            <p style={{textAlign:'center'}}>
+              جاري تحميل الإعلانات...
+            </p>
+          )}
 
           <div className="listing-grid">
             {filtered.map(item => (
-              <article className="listing-card" key={item.dbId || item.id} onClick={() => setSelected(item)}>
+              <article
+                className="listing-card"
+                key={item.dbId || item.id}
+                onClick={() => setSelected(item)}
+              >
                 <div className="listing-image">
                   <img
                     src={item.image}
                     alt={item.title}
-                    onError={e => {e.currentTarget.src = defaultImage;}}
+                    onError={e => {
+                      e.currentTarget.src = defaultImage;
+                    }}
                   />
+
                   <span className="category-chip">
-                    {item.category === 'نارية' ? '🏍️ نارية' : '🚲 هوائية'}
+                    {item.category === 'نارية'
+                      ? '🏍️ نارية'
+                      : '🚲 هوائية'}
                   </span>
-                  <span className="listing-id">{item.id}</span>
+
+                  <span className="listing-id">
+                    {item.id}
+                  </span>
                 </div>
 
                 <div className="listing-info">
-                  <div className="listing-location"><MapPin size={14}/>{item.city}</div>
+                  <div className="listing-location">
+                    <MapPin size={14}/>
+                    {item.city}
+                  </div>
+
                   <h3>{item.title}</h3>
 
                   <div className="listing-meta">
-                    <span><CalendarDays size={14}/>{item.year}</span>
-                    <span><Gauge size={14}/>{item.condition}</span>
+                    <span>
+                      <CalendarDays size={14}/>
+                      {item.year}
+                    </span>
+
+                    <span>
+                      <Gauge size={14}/>
+                      {item.condition}
+                    </span>
                   </div>
 
-                  <div style={{marginTop:'9px',fontWeight:700,color:statusColor(item.bike_status)}}>
+                  <div
+                    style={{
+                      marginTop:'9px',
+                      fontWeight:700,
+                      color:statusColor(item.bike_status)
+                    }}
+                  >
                     {item.bike_status}
                   </div>
 
                   <div className="listing-bottom">
                     <b>{money(item.price)}</b>
-                    <span>التفاصيل <ArrowLeft size={14}/></span>
+                    <span>
+                      التفاصيل <ArrowLeft size={14}/>
+                    </span>
                   </div>
                 </div>
               </article>
@@ -545,113 +713,53 @@ function App() {
           <div>
             <span className="section-kicker">خطوات بسيطة</span>
             <h2>تريد تبيع دراجتك؟</h2>
-            <p>اعرض دراجتك وخلي المهتمين يتواصلون وياك مباشرة.</p>
+            <p>
+              اعرض دراجتك وخلي المهتمين يتواصلون وياك مباشرة.
+            </p>
           </div>
 
           <div className="how-steps">
-            <div><b>01</b><strong>أضف التفاصيل</strong><span>اكتب النوع والسعر والمحافظة.</span></div>
-            <div><b>02</b><strong>انشر إعلانك</strong><span>أضف صورة ووصف واضح للدراجة.</span></div>
-            <div><b>03</b><strong>تواصل واتفق</strong><span>المشتري يتواصل وياك على الهاتف.</span></div>
+            <div>
+              <b>01</b>
+              <strong>أضف التفاصيل</strong>
+              <span>اكتب النوع والسعر والمحافظة.</span>
+            </div>
+
+            <div>
+              <b>02</b>
+              <strong>انشر إعلانك</strong>
+              <span>أضف صورة ووصف واضح للدراجة.</span>
+            </div>
+
+            <div>
+              <b>03</b>
+              <strong>تواصل واتفق</strong>
+              <span>المشتري يتواصل وياك على الهاتف.</span>
+            </div>
           </div>
         </section>
       </main>
 
       <footer>
         <a className="brand footer-brand" href="#">
-          <span className="brand-mark"><Bike size={22}/></span>
-          <span>درّاج <b>ماركت</b><small>سوق الدراجات العراقي</small></span>
+          <span className="brand-mark">
+            <Bike size={22}/>
+          </span>
+          <span>
+            درّاج <b>ماركت</b>
+            <small>سوق الدراجات العراقي</small>
+          </span>
         </a>
+
         <span>© 2027 درّاج ماركت — بيع وشراء بثقة.</span>
       </footer>
 
+      {/* تسجيل الدخول وإنشاء الحساب */}
       {authModal && (
-        <div className="modal-backdrop" onMouseDown={e => e.target === e.currentTarget && setAuthModal(false)}>
-          <form className="modal" onSubmit={handleAuth}>
-            <div className="modal-head">
-              <div>
-                <span className="section-kicker">حساب درّاج ماركت</span>
-                <h2>{authMode === 'login' ? 'تسجيل الدخول' : 'إنشاء حساب جديد'}</h2>
-              </div>
-              <button type="button" className="close-btn" onClick={() => setAuthModal(false)}><X/></button>
-            </div>
-
-            <div className="form-grid">
-              <label className="full">البريد الإلكتروني
-                <input name="email" type="email" required placeholder="name@example.com"/>
-              </label>
-              <label className="full">كلمة المرور
-                <input name="password" type="password" minLength="6" required placeholder="6 أحرف على الأقل"/>
-              </label>
-            </div>
-
-            <button className="add-btn submit-btn" type="submit" disabled={authLoading}>
-              {authLoading ? 'يرجى الانتظار...' : authMode === 'login' ? 'دخول' : 'إنشاء الحساب'}
-            </button>
-
-            <p style={{textAlign:'center',marginTop:18}}>
-              {authMode === 'login' ? 'ما عندك حساب؟' : 'عندك حساب؟'}
-              <button type="button" className="filter-reset" onClick={() => setAuthMode(authMode === 'login' ? 'signup' : 'login')}>
-                {authMode === 'login' ? 'إنشاء حساب' : 'تسجيل الدخول'}
-              </button>
-            </p>
-          </form>
-        </div>
-      )}
-
-      {modal && (
-        <div className="modal-backdrop" onMouseDown={e => e.target === e.currentTarget && setModal(false)}>
-          <form className="modal" onSubmit={addListing}>
-            <div className="modal-head">
-              <div>
-                <span className="section-kicker">إعلان جديد</span>
-                <h2>{editing ? 'تعديل إعلانك' : 'اعرض دراجتك للبيع'}</h2>
-              </div>
-              <button type="button" className="close-btn" onClick={() => {setModal(false);setEditing(null);}}><X/></button>
-            </div>
-
-            <div className="form-grid">
-              <label>اسم الدراجة
-                <input name="title" required defaultValue={editing?.title || ''} placeholder="مثلاً: Honda CBR 250"/>
-              </label>
-
-              <label>نوع الدراجة
-
-              <label>نوع الدراجة
-                <select name="category" defaultValue={editing?.category || 'نارية'}>
-                  <option value="نارية">دراجة نارية</option>
-                  <option value="هوائية">دراجة هوائية</option>
-                </select>
-              </label>
-
-              <label>السعر بالدينار العراقي
-                <input name="price" type="number" min="0" required defaultValue={editing?.price || ''} placeholder="مثلاً: 4200000"/>
-              </label>
-
-              <label>المحافظة
-                <input name="city" required defaultValue={editing?.city || ''} placeholder="بغداد"/>
-              </label>
-
-              <label>سنة الصنع
-                <input name="year" type="number" defaultValue={editing?.year || ''} placeholder="2022"/>
-              </label>
-
-              <label>رقم الهاتف
-                <input name="phone" required defaultValue={editing?.phone || ''} placeholder="07XXXXXXXXX"/>
-              </label>
-
-              <label className="full">وصف الدراجة
-                <textarea name="description" rows="4" defaultValue={editing?.description || ''} placeholder="اكتب تفاصيل الدراجة..."/>
-              </label>
-            </div>
-
-            <button className="add-btn submit-btn" type="submit">
-              {editing ? 'حفظ التعديلات' : 'نشر الإعلان'}
-            </button>
-          </form>
-        </div>
-      )}
-    </main>
-  );
-}
-
-export default App;
+        <div
+          className="modal-backdrop"
+          onMouseDown={e =>
+            e.target === e.currentTarget && setAuthModal(false)
+          }
+        >
+          <form clas
