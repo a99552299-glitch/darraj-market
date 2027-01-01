@@ -615,5 +615,43 @@ function App() {
               </label>
 
               <label>نوع الدراجة
+
+              <label>نوع الدراجة
                 <select name="category" defaultValue={editing?.category || 'نارية'}>
-                  <optio
+                  <option value="نارية">دراجة نارية</option>
+                  <option value="هوائية">دراجة هوائية</option>
+                </select>
+              </label>
+
+              <label>السعر بالدينار العراقي
+                <input name="price" type="number" min="0" required defaultValue={editing?.price || ''} placeholder="مثلاً: 4200000"/>
+              </label>
+
+              <label>المحافظة
+                <input name="city" required defaultValue={editing?.city || ''} placeholder="بغداد"/>
+              </label>
+
+              <label>سنة الصنع
+                <input name="year" type="number" defaultValue={editing?.year || ''} placeholder="2022"/>
+              </label>
+
+              <label>رقم الهاتف
+                <input name="phone" required defaultValue={editing?.phone || ''} placeholder="07XXXXXXXXX"/>
+              </label>
+
+              <label className="full">وصف الدراجة
+                <textarea name="description" rows="4" defaultValue={editing?.description || ''} placeholder="اكتب تفاصيل الدراجة..."/>
+              </label>
+            </div>
+
+            <button className="add-btn submit-btn" type="submit">
+              {editing ? 'حفظ التعديلات' : 'نشر الإعلان'}
+            </button>
+          </form>
+        </div>
+      )}
+    </main>
+  );
+}
+
+export default App;
