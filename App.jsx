@@ -853,7 +853,7 @@ function App() {
               </div>
             )}
           </div>
-        </div>
+        </div>      )}
 {modal && (
   <div
     className="modal-backdrop"
