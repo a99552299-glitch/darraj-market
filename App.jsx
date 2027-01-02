@@ -854,9 +854,123 @@ function App() {
             )}
           </div>
         </div>
-      )}
+{modal && (
+  <div
+    className="modal-backdrop"
+    onMouseDown={e =>
+      e.target === e.currentTarget && setModal(false)
+    }
+  >
+    <form
+      className="modal listing-form"
+      onSubmit={addListing}
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '16px',
+        width: 'min(100%, 520px)',
+        maxHeight: '90vh',
+        overflowY: 'auto',
+        padding: '25px',
+        boxSizing: 'border-box'
+      }}
+    >
+      <button
+        type="button"
+        className="modal-close"
+        onClick={() => setModal(false)}
+      >
+        <X />
+      </button>
 
-      {modal && (
+      <div style={{textAlign:'center', marginBottom:'8px'}}>
+        <h2 style={{color:'#d6b45a', marginBottom:'8px'}}>
+          {editing ? 'تعديل الإعلان' : 'أضف دراجتك للبيع'}
+        </h2>
+        <p style={{fontSize:'13px', opacity:0.7, margin:0}}>
+          أدخل معلومات دراجتك بصورة واضحة
+        </p>
+      </div>
+
+      <label style={fieldStyle}>
+        اسم الدراجة
+        <input name="title" required placeholder="مثلاً: هوندا CBR 250"
+          defaultValue={editing?.title || ''} style={inputStyle} />
+      </label>
+
+      <label style={fieldStyle}>
+        نوع الدراجة
+        <select name="category" defaultValue={editing?.category || 'نارية'} style={inputStyle}>
+          <option value="نارية">دراجة نارية</option>
+          <option value="هوائية">دراجة هوائية</option>
+        </select>
+      </label>
+
+      <label style={fieldStyle}>
+        السعر بالدينار العراقي
+        <input name="price" type="number" min="1" required
+          placeholder="مثلاً: 4200000"
+          defaultValue={editing?.price || ''} style={inputStyle} />
+      </label>
+
+      <label style={fieldStyle}>
+        المحافظة
+        <select name="city" required defaultValue={editing?.city || 'بغداد'} style={inputStyle}>
+          {cities.map(c => <option key={c} value={c}>{c}</option>)}
+        </select>
+      </label>
+
+      <label style={fieldStyle}>
+        سنة الصنع
+        <input name="year" type="number" placeholder="مثلاً: 2022"
+          defaultValue={editing?.year || ''} style={inputStyle} />
+      </label>
+
+      <label style={fieldStyle}>
+        حالة الدراجة
+        <select name="condition" defaultValue={editing?.condition || 'ممتازة'} style={inputStyle}>
+          <option>ممتازة</option>
+          <option>جيدة جداً</option>
+          <option>جيدة</option>
+          <option>تحتاج صيانة</option>
+        </select>
+      </label>
+
+      <label style={fieldStyle}>
+        حالة الأوراق
+        <select name="bike_status" defaultValue={editing?.bike_status || 'أوراق'} style={inputStyle}>
+          <option>أوراق</option>
+          <option>مرقمة</option>
+          <option>غير مرقمة</option>
+        </select>
+      </label>
+
+      <label style={fieldStyle}>
+        رقم الهاتف
+        <input name="phone" type="tel" required placeholder="07xxxxxxxxx"
+          defaultValue={editing?.phone || ''} style={inputStyle} />
+      </label>
+
+      <label style={fieldStyle}>
+        وصف الدراجة
+        <textarea name="description" rows="4"
+          placeholder="اكتب تفاصيل الدراجة..."
+          defaultValue={editing?.description || ''}
+          style={{...inputStyle, resize:'vertical'}} />
+      </label>
+
+      <label style={fieldStyle}>
+        صورة الدراجة
+        <input name="image" type="file" accept="image/*" style={inputStyle} />
+      </label>
+
+      <button className="add-btn" type="submit" disabled={saving}
+        style={{width:'100%', justifyContent:'center', padding:'14px'}}>
+        {saving ? 'جاري الحفظ...' : editing ? 'حفظ التعديلات' : 'نشر الإعلان'}
+      </button>
+    </form>
+  </div>
+)}
         <div className="modal-backdrop" onMouseDown={e => e.target === e.currentTarget && setModal(false)}>
           <form className="modal listing-form" onSubmit={addListing}>
             <button type="button" className="modal-close" onClick={() => setModal(false)}>
